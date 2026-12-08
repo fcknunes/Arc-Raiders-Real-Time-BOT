@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import http from 'node:http';
 import { ChannelType, Client, Events, GatewayIntentBits, PermissionFlagsBits } from 'discord.js';
 import { getAllConditions, getConditions } from './arc-conditions.js';
 import { conditionsEmbeds } from './embeds.js';
@@ -10,8 +11,20 @@ if (!DISCORD_TOKEN) {
   throw new Error('Defina a variável de ambiente DISCORD_TOKEN.');
 }
 
+// Servidor HTTP necessário para o Web Service gratuito do Render e para o ping do UptimeRobot
+const PORT = process.env.PORT || 3000;
+http
+  .createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bot ARC Raiders online!');
+  })
+  .listen(PORT, () => {
+    console.log(`Servidor HTTP ativo na porta ${PORT}`);
+  });
+
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 let guildSettings = {};
+let isRefreshing = false;
 
 async function refreshStatus(guildId, setting, allData) {
   if (!setting?.channelId) return;
@@ -38,15 +51,22 @@ async function refreshStatus(guildId, setting, allData) {
 }
 
 async function refreshAllStatuses() {
+  if (isRefreshing) return;
   const entries = Object.entries(guildSettings);
   if (!entries.length) return;
-  const allData = await getAllConditions();
-  for (const [guildId, setting] of entries) {
-    try {
-      await refreshStatus(guildId, setting, allData);
-    } catch (err) {
-      console.error(`Erro ao atualizar painel do servidor ${guildId}:`, err.message);
+
+  isRefreshing = true;
+  try {
+    const allData = await getAllConditions();
+    for (const [guildId, setting] of entries) {
+      try {
+        await refreshStatus(guildId, setting, allData);
+      } catch (err) {
+        console.error(`Erro ao atualizar painel do servidor ${guildId}:`, err.message);
+      }
     }
+  } finally {
+    isRefreshing = false;
   }
 }
 
@@ -94,7 +114,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return interaction.reply({ content: 'Você precisa da permissão **Gerenciar servidor**.', ephemeral: true });
     }
     const channel = interaction.options.getChannel('canal', true);
-    guildSettings[interaction.guildId] = { ...guildSettings[interaction.guildId], channelId: channel.id, messageId: null };
+    guildSettings[interaction.guildId] = {
+      ...guildSettings[interaction.guildId],
+      channelId: channel.id,
+      messageId: null
+    };
     await writeGuildSettings(guildSettings);
     await interaction.deferReply({ ephemeral: true });
     try {
