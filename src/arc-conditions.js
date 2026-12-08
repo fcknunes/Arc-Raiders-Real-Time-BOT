@@ -51,13 +51,13 @@ const ALL_MAPS = [
   'Stella Montis'
 ];
 
-function translateEvent(name) {
+export function displayConditionName(name) {
   if (!name) return '';
   const clean = name.trim();
   return EVENT_TRANSLATIONS[clean] || clean;
 }
 
-function translateMap(name) {
+export function displayMapName(name) {
   if (!name) return '';
   const clean = name.trim();
   return MAP_TRANSLATIONS[clean] || clean;
@@ -79,7 +79,6 @@ async function selectRegionOnPage(page, regionLabel) {
   }, regionLabel);
 
   if (!clicked) {
-    // Caso o seletor de região seja um <select> nativo
     await page.select('select', regionLabel).catch(() => {});
   }
 
@@ -106,13 +105,9 @@ async function extractRegionConditions(page, regionObj) {
       ? lines.slice(activeIdx + 1, upcomingIdx > activeIdx ? upcomingIdx : undefined)
       : [];
 
-    return {
-      lines,
-      activeSection
-    };
+    return { activeSection };
   });
 
-  // Agrupa os itens de "Active now" (ex.: timer, condição + mapa, janela de horário)
   const activeEvents = [];
   for (let i = 0; i < rawData.activeSection.length; i++) {
     const line = rawData.activeSection[i];
@@ -120,7 +115,6 @@ async function extractRegionConditions(page, regionObj) {
       const detailLine = rawData.activeSection[i + 1] || '';
       const timeWindow = rawData.activeSection[i + 2] || '';
 
-      // Tenta casar "<Condição> <Mapa>" pelos mapas conhecidos
       let matchedMap = '';
       let matchedCondition = detailLine;
 
@@ -134,8 +128,8 @@ async function extractRegionConditions(page, regionObj) {
 
       if (matchedCondition || matchedMap) {
         activeEvents.push({
-          map: translateMap(matchedMap),
-          conditionName: translateEvent(matchedCondition),
+          map: displayMapName(matchedMap),
+          conditionName: displayConditionName(matchedCondition),
           remainingText: line,
           timeWindow,
           end: now + 60 * 60 * 1000
@@ -147,6 +141,7 @@ async function extractRegionConditions(page, regionObj) {
   const mapStatus = ALL_MAPS.map((mapLabel) => {
     const found = activeEvents.find((ev) => ev.map === mapLabel);
     return {
+      map: mapLabel,
       label: mapLabel,
       event: found
         ? {
@@ -173,6 +168,7 @@ export async function getAllConditions() {
   try {
     browser = await puppeteer.launch({
       headless: 'new',
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
       args: [
         '--no-sandbox',
         '--disable-setuid-sandbox',

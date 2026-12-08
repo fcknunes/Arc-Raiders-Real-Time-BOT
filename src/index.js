@@ -1,0 +1,134 @@
+import 'dotenv/config';
+import { ChannelType, Client, Events, GatewayIntentBits, PermissionFlagsBits } from 'discord.js';
+import { getAllConditions, getConditions } from './arc-conditions.js';
+import { conditionsEmbeds } from './embeds.js';
+import { COMMANDS } from './commands.js';
+import { readGuildSettings, writeGuildSettings } from './guild-settings.js';
+
+const { DISCORD_TOKEN } = process.env;
+if (!DISCORD_TOKEN) {
+  throw new Error('Defina a variável de ambiente DISCORD_TOKEN.');
+}
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+let guildSettings = {};
+
+async function refreshStatus(guildId, setting, allData) {
+  if (!setting?.channelId) return;
+  const channel = await client.channels.fetch(setting.channelId);
+  if (!channel || channel.type !== ChannelType.GuildText) {
+    throw new Error('Canal configurado inválido ou sem permissão de acesso.');
+  }
+
+  const embeds = conditionsEmbeds(allData ?? (await getAllConditions()));
+
+  if (setting.messageId) {
+    try {
+      const message = await channel.messages.fetch(setting.messageId);
+      await message.edit({ embeds });
+      return;
+    } catch {
+      console.warn(`Mensagem ${setting.messageId} não encontrada no servidor ${guildId}; criando nova.`);
+    }
+  }
+
+  const created = await channel.send({ embeds });
+  guildSettings[guildId] = { ...setting, messageId: created.id };
+  await writeGuildSettings(guildSettings);
+}
+
+async function refreshAllStatuses() {
+  const entries = Object.entries(guildSettings);
+  if (!entries.length) return;
+  const allData = await getAllConditions();
+  for (const [guildId, setting] of entries) {
+    try {
+      await refreshStatus(guildId, setting, allData);
+    } catch (err) {
+      console.error(`Erro ao atualizar painel do servidor ${guildId}:`, err.message);
+    }
+  }
+}
+
+client.once(Events.ClientReady, async (readyClient) => {
+  console.log(`Bot online como ${readyClient.user.tag}`);
+
+  for (const guild of readyClient.guilds.cache.values()) {
+    try {
+      await guild.commands.set(COMMANDS);
+    } catch (err) {
+      console.error(`Falha ao registrar comandos em ${guild.name}:`, err.message);
+    }
+  }
+
+  guildSettings = await readGuildSettings();
+  await refreshAllStatuses();
+
+  setInterval(() => {
+    refreshAllStatuses().catch((err) => console.error('Erro no ciclo de atualização:', err.message));
+  }, 5 * 60 * 1000);
+});
+
+client.on(Events.GuildCreate, async (guild) => {
+  try {
+    await guild.commands.set(COMMANDS);
+  } catch (err) {
+    console.error(`Falha ao registrar comandos em ${guild.name}:`, err.message);
+  }
+});
+
+client.on(Events.GuildDelete, async (guild) => {
+  if (!guildSettings[guild.id]) return;
+  delete guildSettings[guild.id];
+  await writeGuildSettings(guildSettings);
+});
+
+client.on(Events.InteractionCreate, async (interaction) => {
+  if (!interaction.isChatInputCommand()) return;
+  if (!interaction.guildId) {
+    return interaction.reply({ content: 'Use este comando dentro de um servidor.', ephemeral: true });
+  }
+
+  if (interaction.commandName === 'configurar') {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+      return interaction.reply({ content: 'Você precisa da permissão **Gerenciar servidor**.', ephemeral: true });
+    }
+    const channel = interaction.options.getChannel('canal', true);
+    guildSettings[interaction.guildId] = { ...guildSettings[interaction.guildId], channelId: channel.id, messageId: null };
+    await writeGuildSettings(guildSettings);
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      await refreshStatus(interaction.guildId, guildSettings[interaction.guildId]);
+      return interaction.editReply(`Painel configurado em ${channel}.`);
+    } catch (err) {
+      return interaction.editReply(`Erro ao criar painel: ${err.message}`);
+    }
+  }
+
+  const selectedRegion = interaction.options.getString('regiao');
+  await interaction.deferReply();
+
+  try {
+    let allData = selectedRegion ? [await getConditions(selectedRegion)] : await getAllConditions();
+
+    if (interaction.commandName === 'mapa') {
+      const requested = interaction.options.getString('nome', true).toLowerCase();
+      allData = allData
+        .map((d) => ({
+          ...d,
+          mapStatus: d.mapStatus.filter((m) => `${m.map} ${m.label}`.toLowerCase().includes(requested))
+        }))
+        .filter((d) => d.mapStatus.length > 0);
+
+      if (!allData.length) {
+        throw new Error('Mapa não encontrado. Tente algo como "Espaçoporto" ou "Cidade Soterrada".');
+      }
+    }
+
+    await interaction.editReply({ embeds: conditionsEmbeds(allData) });
+  } catch (err) {
+    await interaction.editReply(`Erro ao buscar condições: ${err.message}`);
+  }
+});
+
+client.login(DISCORD_TOKEN);
