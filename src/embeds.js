@@ -14,12 +14,20 @@ export const CUSTOM_EMOJIS = {
   purple: '<:evento_roxo:1539700708675297341>'
 };
 
+const REGION_ORDER = [
+  'north-america',
+  'europe',
+  'east-asia',
+  'brazil',
+  'oceania'
+];
+
 const REGION_LABELS = {
-  oceania: 'Oceânia',
-  europe: 'Europa',
-  brazil: 'América do Sul',
   'north-america': 'América do Norte',
-  'east-asia': 'Ásia'
+  europe: 'Europa',
+  'east-asia': 'Ásia',
+  brazil: 'América do Sul',
+  oceania: 'Oceania'
 };
 
 export const SERVER_THEMES = {
@@ -64,36 +72,15 @@ function formatClock(timestamp) {
   }).format(timestamp);
 }
 
-function formatRemainingLabel(remainingText, endTimestamp, nowTimestamp) {
-  if (remainingText && remainingText.trim()) {
-    return `(termina em ${remainingText.trim()})`;
-  }
-  if (endTimestamp && endTimestamp > nowTimestamp) {
-    const mins = Math.max(1, Math.round((endTimestamp - nowTimestamp) / 60000));
-    return `(termina em ${mins} min)`;
-  }
-  return '';
-}
-
-function formatUpcomingLine(ev, nowTimestamp) {
+function formatUpcomingLine(ev) {
   const mapName = displayMapName(ev.mapDisplayName || ev.map || '');
   const condName = displayConditionName(ev.conditionName || '');
+  return `• **${condName}** · ${mapName}`;
+}
 
-  let prefix = '';
-  if (ev.startsAt && ev.startsAt > nowTimestamp) {
-    const diffMins = Math.max(1, Math.round((ev.startsAt - nowTimestamp) / 60000));
-    if (diffMins >= 60) {
-      const h = Math.floor(diffMins / 60);
-      const m = diffMins % 60;
-      prefix = m > 0 ? `Em ${h}h ${m}min — ` : `Em ${h}h — `;
-    } else {
-      prefix = `Em ${diffMins} min — `;
-    }
-  } else if (ev.timeWindow) {
-    prefix = `${ev.timeWindow} — `;
-  }
-
-  return `• ${prefix}**${condName}** · ${mapName}`;
+function getRegionSortIndex(region) {
+  const idx = REGION_ORDER.indexOf(region);
+  return idx === -1 ? REGION_ORDER.length : idx;
 }
 
 export function buildOfficialIconAttachment() {
@@ -107,11 +94,7 @@ export function conditionsEmbed(data, options = {}) {
 
   const activeLines = (data.mapStatus || [])
     .filter(({ event }) => event)
-    .map(({ label, event }) => {
-      const suffix = formatRemainingLabel(event.remainingText, event.end, now);
-      const spacing = suffix ? ` ${suffix}` : '';
-      return `${theme.activeEmoji} **${label}** — ${displayConditionName(event.conditionName)}${spacing}`;
-    });
+    .map(({ label, event }) => `${theme.activeEmoji} **${label}** — ${displayConditionName(event.conditionName)}`);
 
   const inactiveLines = (data.mapStatus || [])
     .filter(({ event }) => !event)
@@ -119,7 +102,7 @@ export function conditionsEmbed(data, options = {}) {
 
   const upcomingLines = (data.upcoming || [])
     .slice(0, 5)
-    .map((ev) => formatUpcomingLine(ev, now));
+    .map((ev) => formatUpcomingLine(ev));
 
   const embed = new EmbedBuilder()
     .setColor(theme.color)
@@ -143,7 +126,7 @@ export function conditionsEmbed(data, options = {}) {
       }
     )
     .setFooter({
-      text: `Atualizado às ${formatClock(data.fetchedAt || now)} • Atualiza a cada 5 min • BOT criado por: Nunes`
+      text: `Atualizado às ${formatClock(data.fetchedAt || now)} • Atualiza a cada 5 min • BOT criado por: @fcknunes`
     });
 
   if (useAttachment) {
@@ -154,5 +137,8 @@ export function conditionsEmbed(data, options = {}) {
 }
 
 export function conditionsEmbeds(allData, options = {}) {
-  return allData.map((data) => conditionsEmbed(data, options));
+  const orderedData = [...allData].sort(
+    (a, b) => getRegionSortIndex(a.region) - getRegionSortIndex(b.region)
+  );
+  return orderedData.map((data) => conditionsEmbed(data, options));
 }
