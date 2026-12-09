@@ -7,6 +7,13 @@ export const OFFICIAL_ICON_DISK_FILENAME = 'Ícone Oficial.jpg';
 export const OFFICIAL_ICON_ATTACHMENT_NAME = 'icone-oficial.jpg';
 export const OFFICIAL_ICON_PATH = path.join(IMAGES_DIR, OFFICIAL_ICON_DISK_FILENAME);
 
+export const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
+
+export const TIMEZONE_LABELS = {
+  'America/Sao_Paulo': 'Brasília',
+  'Europe/Lisbon': 'Portugal'
+};
+
 export const CUSTOM_EMOJIS = {
   blue: '<:evento_azul:1539679519575646248>',
   white: '<:evento_branco:1539680472878153829>',
@@ -64,9 +71,15 @@ export function getServerTheme(guildId, override = {}) {
   };
 }
 
-function formatClock(timestamp) {
-  return new Intl.DateTimeFormat('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
+function resolveTimezone(timezone) {
+  return TIMEZONE_LABELS[timezone] ? timezone : DEFAULT_TIMEZONE;
+}
+
+function formatClock(timestamp, timezone) {
+  const tz = resolveTimezone(timezone);
+  const locale = tz === 'Europe/Lisbon' ? 'pt-PT' : 'pt-BR';
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: tz,
     hour: '2-digit',
     minute: '2-digit'
   }).format(timestamp);
@@ -88,8 +101,16 @@ export function buildOfficialIconAttachment() {
 }
 
 export function conditionsEmbed(data, options = {}) {
-  const { guildId = null, themeOverride = {}, useAttachment = true } = options;
+  const {
+    guildId = null,
+    timezone = DEFAULT_TIMEZONE,
+    themeOverride = {},
+    useAttachment = true
+  } = options;
+
   const theme = getServerTheme(guildId, themeOverride);
+  const tz = resolveTimezone(timezone);
+  const tzLabel = TIMEZONE_LABELS[tz];
   const now = Date.now();
 
   const activeLines = (data.mapStatus || [])
@@ -104,10 +125,12 @@ export function conditionsEmbed(data, options = {}) {
     .slice(0, 5)
     .map((ev) => formatUpcomingLine(ev));
 
+  const upcomingText = upcomingLines.join('\n') || 'Nenhuma condição futura listada.';
+  const upcomingWithSource = `${upcomingText}\n\nFonte: [Arc Raiders - Site Oficial](https://arcraiders.com/map-conditions)`;
+
   const embed = new EmbedBuilder()
     .setColor(theme.color)
     .setTitle(`ARC RAIDERS — ${REGION_LABELS[data.region] || data.regionLabel || data.region}`)
-    .setDescription('Fonte: [Arc Raiders - Site Oficial](https://arcraiders.com/map-conditions)')
     .addFields(
       {
         name: 'Eventos ativos',
@@ -121,12 +144,12 @@ export function conditionsEmbed(data, options = {}) {
       },
       {
         name: 'Próximas condições',
-        value: upcomingLines.join('\n') || 'Nenhuma condição futura listada.',
+        value: upcomingWithSource,
         inline: false
       }
     )
     .setFooter({
-      text: `Atualizado às ${formatClock(data.fetchedAt || now)} • Atualiza a cada 5 min • BOT criado por: @fcknunes`
+      text: `Atualizado às ${formatClock(data.fetchedAt || now, tz)} (${tzLabel}) • Atualiza a cada 5 min • BOT criado por: @fcknunes`
     });
 
   if (useAttachment) {

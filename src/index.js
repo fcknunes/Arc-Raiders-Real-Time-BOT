@@ -2,7 +2,12 @@ import 'dotenv/config';
 import http from 'node:http';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { getAllConditions, getConditions } from './arc-conditions.js';
-import { buildOfficialIconAttachment, conditionsEmbeds } from './embeds.js';
+import {
+  buildOfficialIconAttachment,
+  conditionsEmbeds,
+  DEFAULT_TIMEZONE,
+  TIMEZONE_LABELS
+} from './embeds.js';
 import { COMMANDS } from './commands.js';
 import { readGuildSettings, writeGuildSettings } from './guild-settings.js';
 
@@ -33,8 +38,10 @@ async function refreshStatus(guildId, setting, allData) {
     throw new Error('Canal configurado inválido ou sem permissão de acesso.');
   }
 
+  const timezone = setting.timezone || DEFAULT_TIMEZONE;
   const embeds = conditionsEmbeds(allData ?? (await getAllConditions()), {
     guildId,
+    timezone,
     useAttachment: true
   });
 
@@ -55,7 +62,7 @@ async function refreshStatus(guildId, setting, allData) {
     embeds,
     files: [buildOfficialIconAttachment()]
   });
-  guildSettings[guildId] = { ...setting, messageId: created.id };
+  guildSettings[guildId] = { ...setting, timezone, messageId: created.id };
   await writeGuildSettings(guildSettings);
 }
 
@@ -129,16 +136,23 @@ client.on(Events.InteractionCreate, async (interaction) => {
       });
     }
     const channel = interaction.options.getChannel('canal', true);
+    const chosenTimezone =
+      interaction.options.getString('horario') ||
+      guildSettings[interaction.guildId]?.timezone ||
+      DEFAULT_TIMEZONE;
+
     guildSettings[interaction.guildId] = {
       ...guildSettings[interaction.guildId],
       channelId: channel.id,
+      timezone: chosenTimezone,
       messageId: null
     };
     await writeGuildSettings(guildSettings);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       await refreshStatus(interaction.guildId, guildSettings[interaction.guildId]);
-      return interaction.editReply(`Painel configurado em ${channel}.`);
+      const tzName = TIMEZONE_LABELS[chosenTimezone] || 'Brasília';
+      return interaction.editReply(`Painel configurado em ${channel} com horário de **${tzName}**.`);
     } catch (err) {
       console.error('Erro detalhado ao criar painel:', err);
       return interaction.editReply(`Erro ao criar painel: ${err.message}`);
@@ -146,6 +160,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 
   const selectedRegion = interaction.options.getString('regiao');
+  const selectedTimezone =
+    interaction.options.getString('horario') ||
+    guildSettings[interaction.guildId]?.timezone ||
+    DEFAULT_TIMEZONE;
+
   await interaction.deferReply();
 
   try {
@@ -168,6 +187,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     await interaction.editReply({
       embeds: conditionsEmbeds(allData, {
         guildId: interaction.guildId,
+        timezone: selectedTimezone,
         useAttachment: true
       }),
       files: [buildOfficialIconAttachment()]
