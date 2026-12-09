@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import http from 'node:http';
-import { ChannelType, Client, Events, GatewayIntentBits, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { getAllConditions, getConditions } from './arc-conditions.js';
-import { conditionsEmbeds } from './embeds.js';
+import { buildOfficialIconAttachment, conditionsEmbeds } from './embeds.js';
 import { COMMANDS } from './commands.js';
 import { readGuildSettings, writeGuildSettings } from './guild-settings.js';
 
@@ -33,19 +33,28 @@ async function refreshStatus(guildId, setting, allData) {
     throw new Error('Canal configurado inválido ou sem permissão de acesso.');
   }
 
-  const embeds = conditionsEmbeds(allData ?? (await getAllConditions()));
+  const embeds = conditionsEmbeds(allData ?? (await getAllConditions()), {
+    guildId,
+    useAttachment: true
+  });
 
   if (setting.messageId) {
     try {
       const message = await channel.messages.fetch(setting.messageId);
-      await message.edit({ embeds });
+      await message.edit({
+        embeds,
+        files: [buildOfficialIconAttachment()]
+      });
       return;
     } catch {
       console.warn(`Mensagem ${setting.messageId} não encontrada no servidor ${guildId}; criando nova.`);
     }
   }
 
-  const created = await channel.send({ embeds });
+  const created = await channel.send({
+    embeds,
+    files: [buildOfficialIconAttachment()]
+  });
   guildSettings[guildId] = { ...setting, messageId: created.id };
   await writeGuildSettings(guildSettings);
 }
@@ -106,12 +115,18 @@ client.on(Events.GuildDelete, async (guild) => {
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
   if (!interaction.guildId) {
-    return interaction.reply({ content: 'Use este comando dentro de um servidor.', ephemeral: true });
+    return interaction.reply({
+      content: 'Use este comando dentro de um servidor.',
+      flags: MessageFlags.Ephemeral
+    });
   }
 
   if (interaction.commandName === 'configurar') {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ content: 'Você precisa da permissão **Gerenciar servidor**.', ephemeral: true });
+      return interaction.reply({
+        content: 'Você precisa da permissão **Gerenciar servidor**.',
+        flags: MessageFlags.Ephemeral
+      });
     }
     const channel = interaction.options.getChannel('canal', true);
     guildSettings[interaction.guildId] = {
@@ -120,7 +135,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       messageId: null
     };
     await writeGuildSettings(guildSettings);
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       await refreshStatus(interaction.guildId, guildSettings[interaction.guildId]);
       return interaction.editReply(`Painel configurado em ${channel}.`);
@@ -149,7 +164,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
     }
 
-    await interaction.editReply({ embeds: conditionsEmbeds(allData) });
+    await interaction.editReply({
+      embeds: conditionsEmbeds(allData, {
+        guildId: interaction.guildId,
+        useAttachment: true
+      }),
+      files: [buildOfficialIconAttachment()]
+    });
   } catch (err) {
     await interaction.editReply(`Erro ao buscar condições: ${err.message}`);
   }
