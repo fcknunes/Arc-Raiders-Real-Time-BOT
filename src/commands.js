@@ -28,9 +28,9 @@ export const COMMANDS = [
     .addStringOption((option) =>
       option
         .setName('horario')
-        .setDescription('Fuso horário exibido no rodapé do painel (padrão: Brasil).')
+        .setDescription('Escolha o horário que será exibido neste servidor (Brasil ou Portugal).')
         .addChoices(...TIMEZONE_CHOICES)
-        .setRequired(false)
+        .setRequired(true)
     )
     .toJSON(),
 
