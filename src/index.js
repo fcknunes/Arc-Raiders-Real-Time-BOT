@@ -71,7 +71,7 @@ async function refreshAllStatuses() {
       try {
         await refreshStatus(guildId, setting, allData);
       } catch (err) {
-        console.error(`Erro ao atualizar painel do servidor ${guildId}:`, err.message);
+        console.error(`Erro ao atualizar painel do servidor ${guildId}:`, err);
       }
     }
   } finally {
@@ -94,7 +94,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   await refreshAllStatuses();
 
   setInterval(() => {
-    refreshAllStatuses().catch((err) => console.error('Erro no ciclo de atualização:', err.message));
+    refreshAllStatuses().catch((err) => console.error('Erro no ciclo de atualização:', err));
   }, 5 * 60 * 1000);
 });
 
@@ -140,6 +140,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await refreshStatus(interaction.guildId, guildSettings[interaction.guildId]);
       return interaction.editReply(`Painel configurado em ${channel}.`);
     } catch (err) {
+      console.error('Erro detalhado ao criar painel:', err);
       return interaction.editReply(`Erro ao criar painel: ${err.message}`);
     }
   }
@@ -172,6 +173,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       files: [buildOfficialIconAttachment()]
     });
   } catch (err) {
+    console.error('Erro detalhado ao buscar condições:', err);
     await interaction.editReply(`Erro ao buscar condições: ${err.message}`);
   }
 });
