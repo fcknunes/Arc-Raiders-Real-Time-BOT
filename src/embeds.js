@@ -3,9 +3,9 @@ import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
 import { displayConditionName, displayMapName } from './arc-conditions.js';
 
 const IMAGES_DIR = path.resolve(process.cwd(), 'Imagens');
-export const OFFICIAL_ICON_DISK_FILENAME = 'Ícone Oficial.jpg';
-export const OFFICIAL_ICON_ATTACHMENT_NAME = 'icone-oficial.jpg';
-export const OFFICIAL_ICON_PATH = path.join(IMAGES_DIR, OFFICIAL_ICON_DISK_FILENAME);
+export const DISCORD_ICON_DISK_FILENAME = 'Ícone Discord.jpg';
+export const DISCORD_ICON_ATTACHMENT_NAME = 'icone-discord.jpg';
+export const DISCORD_ICON_PATH = path.join(IMAGES_DIR, DISCORD_ICON_DISK_FILENAME);
 
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
 
@@ -96,8 +96,13 @@ function getRegionSortIndex(region) {
   return idx === -1 ? REGION_ORDER.length : idx;
 }
 
+export function buildDiscordIconAttachment() {
+  return new AttachmentBuilder(DISCORD_ICON_PATH, { name: DISCORD_ICON_ATTACHMENT_NAME });
+}
+
+// Mantido por compatibilidade caso algum arquivo importe esse nome
 export function buildOfficialIconAttachment() {
-  return new AttachmentBuilder(OFFICIAL_ICON_PATH, { name: OFFICIAL_ICON_ATTACHMENT_NAME });
+  return buildDiscordIconAttachment();
 }
 
 export function conditionsEmbed(data, options = {}) {
@@ -153,7 +158,7 @@ export function conditionsEmbed(data, options = {}) {
     });
 
   if (useAttachment) {
-    embed.setThumbnail(`attachment://${OFFICIAL_ICON_ATTACHMENT_NAME}`);
+    embed.setThumbnail(`attachment://${DISCORD_ICON_ATTACHMENT_NAME}`);
   }
 
   return embed;

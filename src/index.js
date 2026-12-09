@@ -3,7 +3,7 @@ import http from 'node:http';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { getAllConditions, getConditions } from './arc-conditions.js';
 import {
-  buildOfficialIconAttachment,
+  buildDiscordIconAttachment,
   conditionsEmbeds,
   DEFAULT_TIMEZONE,
   TIMEZONE_LABELS
@@ -50,7 +50,7 @@ async function refreshStatus(guildId, setting, allData) {
       const message = await channel.messages.fetch(setting.messageId);
       await message.edit({
         embeds,
-        files: [buildOfficialIconAttachment()]
+        files: [buildDiscordIconAttachment()]
       });
       return;
     } catch {
@@ -60,7 +60,7 @@ async function refreshStatus(guildId, setting, allData) {
 
   const created = await channel.send({
     embeds,
-    files: [buildOfficialIconAttachment()]
+    files: [buildDiscordIconAttachment()]
   });
   guildSettings[guildId] = { ...setting, timezone, messageId: created.id };
   await writeGuildSettings(guildSettings);
@@ -190,7 +190,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         timezone: selectedTimezone,
         useAttachment: true
       }),
-      files: [buildOfficialIconAttachment()]
+      files: [buildDiscordIconAttachment()]
     });
   } catch (err) {
     console.error('Erro detalhado ao buscar condições:', err);
