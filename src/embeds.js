@@ -3,8 +3,9 @@ import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
 import { displayConditionName, displayMapName } from './arc-conditions.js';
 
 const IMAGES_DIR = path.resolve(process.cwd(), 'Imagens');
-export const OFFICIAL_ICON_FILENAME = 'Ícone Oficial.jpg';
-export const OFFICIAL_ICON_PATH = path.join(IMAGES_DIR, OFFICIAL_ICON_FILENAME);
+export const OFFICIAL_ICON_DISK_FILENAME = 'Ícone Oficial.jpg';
+export const OFFICIAL_ICON_ATTACHMENT_NAME = 'icone-oficial.jpg';
+export const OFFICIAL_ICON_PATH = path.join(IMAGES_DIR, OFFICIAL_ICON_DISK_FILENAME);
 
 export const CUSTOM_EMOJIS = {
   blue: '<:evento_azul:1539679519575646248>',
@@ -96,7 +97,7 @@ function formatUpcomingLine(ev, nowTimestamp) {
 }
 
 export function buildOfficialIconAttachment() {
-  return new AttachmentBuilder(OFFICIAL_ICON_PATH, { name: OFFICIAL_ICON_FILENAME });
+  return new AttachmentBuilder(OFFICIAL_ICON_PATH, { name: OFFICIAL_ICON_ATTACHMENT_NAME });
 }
 
 export function conditionsEmbed(data, options = {}) {
@@ -146,7 +147,7 @@ export function conditionsEmbed(data, options = {}) {
     });
 
   if (useAttachment) {
-    embed.setThumbnail(`attachment://${OFFICIAL_ICON_FILENAME}`);
+    embed.setThumbnail(`attachment://${OFFICIAL_ICON_ATTACHMENT_NAME}`);
   }
 
   return embed;
