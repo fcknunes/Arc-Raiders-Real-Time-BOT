@@ -80,7 +80,9 @@ export function getServerTheme(guildId, override = {}) {
 
 function formatConditionLabel(rawName) {
   const translated = displayConditionName(rawName || '');
-  return translated.replace(/Cegueira da Neve/gi, 'Cegueira Na Neve');
+  return translated
+    .replace(/Cegueira da Neve/gi, 'Cegueira Na Neve')
+    .replace(/Bunker Escondido/gi, 'Casamata Escondida');
 }
 
 function resolveTimezone(timezone) {
