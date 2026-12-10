@@ -82,7 +82,8 @@ function formatConditionLabel(rawName) {
   const translated = displayConditionName(rawName || '');
   return translated
     .replace(/Cegueira da Neve/gi, 'Cegueira Na Neve')
-    .replace(/Bunker Escondido/gi, 'Casamata Escondida');
+    .replace(/Bunker Escondido/gi, 'Casamata Escondida')
+    .replace(/Floração Farta/gi, 'Flores Fartas');
 }
 
 function resolveTimezone(timezone) {
