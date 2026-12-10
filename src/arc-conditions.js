@@ -17,15 +17,15 @@ const EVENT_TRANSLATIONS = {
   'Prospecting Probes': 'Sondas de Prospecção',
   'Redirection': 'Redirecionamento',
   'Cold Snap': 'Onda de Frio',
-  'Lush Blooms': 'Floração Fartas',
+  'Lush Blooms': 'Flores Fartas',
   'Matriarch': 'Matriarca',
   'Electromagnetic Storm': 'Tempestade Eletromagnética',
   'Launch Tower Loot': 'Saque da Torre de Lançamento',
   'ARC Frigate': 'Fragata ARC',
-  'Snowblind': 'Cegueira da Neve',
+  'Snowblind': 'Cegueira Na Neve',
   'Hurricane': 'Furacão',
   'Locked Gate': 'Portão Trancado',
-  'Hidden Bunker': 'Bunker Escondido',
+  'Hidden Bunker': 'Casamata Escondida',
   'Husk Graveyard': 'Cemitério de Carcaças',
   'Beachcombing': 'Garimpo na Praia'
 };
@@ -81,7 +81,6 @@ function isKnownMap(text) {
 }
 
 async function selectRegionOnPage(page, regionLabel) {
-  // 1. Verifica se a região já está selecionada no texto próximo a "Server Region:"
   const alreadySelected = await page.evaluate((target) => {
     const body = document.body.innerText || '';
     const regex = new RegExp(`Server Region:\\s*${target}`, 'i');
@@ -92,10 +91,8 @@ async function selectRegionOnPage(page, regionLabel) {
 
   const beforeSnapshot = await page.evaluate(() => document.body.innerText);
 
-  // 2. Abre o dropdown clicando no botão/caixa que exibe a região atual ao lado de "Server Region:"
   await page.evaluate((knownRegions) => {
     const elements = Array.from(document.querySelectorAll('button, [role="combobox"], [role="button"], select, div, span'));
-    // Procura o elemento visível que contém exatamente o nome da região atualmente selecionada
     const trigger = elements.find((el) => {
       if (el.offsetParent === null) return false;
       const text = (el.innerText || el.textContent || '').trim().toLowerCase();
@@ -111,13 +108,11 @@ async function selectRegionOnPage(page, regionLabel) {
 
   await new Promise((r) => setTimeout(r, 350));
 
-  // 3. Clica na opção desejada dentro do menu aberto (ou <select> nativo)
   const clicked = await page.evaluate((targetText) => {
     const targetNorm = targetText.trim().toLowerCase();
     const candidates = Array.from(
       document.querySelectorAll('[role="option"], [role="menuitem"], li, button, div, span')
     );
-    // Pega o último elemento visível correspondente (normalmente o item do menu suspenso aberto)
     const matches = candidates.filter((el) => {
       if (el.offsetParent === null) return false;
       const text = (el.innerText || el.textContent || '').trim().toLowerCase();
@@ -160,17 +155,11 @@ function parseEventLines(sectionLines, now) {
     let rawMap = '';
     let timeWindow = '';
 
-    // Formato padrão do site:
-    // line   = "5:46"
-    // next1  = "Bird City"
-    // next2  = "BURIED CITY"
-    // next3  = "Dec 8 · 8:00 PM - 9:00 PM"
     if (next1 && next2 && isKnownMap(next2)) {
       rawCondition = next1;
       rawMap = next2;
       timeWindow = next3;
     } else if (next1) {
-      // Fallback caso venham na mesma linha (ex: "Bird City Buried City")
       for (const engMap of Object.keys(MAP_TRANSLATIONS)) {
         const normLine = normalizeKey(next1);
         const normMap = normalizeKey(engMap);
@@ -225,18 +214,20 @@ async function extractRegionConditions(page, regionObj) {
   const upcomingEvents = parseEventLines(rawData.upcomingSection, now);
 
   const mapStatus = ALL_MAPS.map((mapLabel) => {
-    const found = activeEvents.find((ev) => ev.map === mapLabel);
+    const matchingEvents = activeEvents
+      .filter((ev) => ev.map === mapLabel)
+      .map((ev) => ({
+        conditionName: ev.conditionName,
+        remainingText: ev.remainingText,
+        timeWindow: ev.timeWindow,
+        end: ev.end
+      }));
+
     return {
       map: mapLabel,
       label: mapLabel,
-      event: found
-        ? {
-            conditionName: found.conditionName,
-            remainingText: found.remainingText,
-            timeWindow: found.timeWindow,
-            end: found.end
-          }
-        : null
+      event: matchingEvents[0] || null,
+      events: matchingEvents
     };
   });
 
