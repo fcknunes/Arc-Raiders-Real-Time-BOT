@@ -1,6 +1,14 @@
 import 'dotenv/config';
 import http from 'node:http';
-import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import {
+  ChannelType,
+  Client,
+  Events,
+  GatewayIntentBits,
+  MessageFlags,
+  Options,
+  PermissionFlagsBits
+} from 'discord.js';
 import { getAllConditions, getConditions } from './arc-conditions.js';
 import {
   buildDiscordIconAttachment,
@@ -27,7 +35,18 @@ http
     console.log(`Servidor HTTP ativo na porta ${PORT}`);
   });
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds],
+  makeCache: Options.cacheWithLimits({
+    MessageManager: 10,
+    GuildMemberManager: 0,
+    UserManager: 5,
+    PresenceManager: 0,
+    ReactionManager: 0,
+    GuildEmojiManager: 0
+  })
+});
+
 let guildSettings = {};
 let isRefreshing = false;
 
@@ -48,10 +67,8 @@ async function refreshStatus(guildId, setting, allData) {
   if (setting.messageId) {
     try {
       const message = await channel.messages.fetch(setting.messageId);
-      await message.edit({
-        embeds,
-        files: [buildDiscordIconAttachment()]
-      });
+      // Na edição não precisa reenviar o arquivo de anexo: o Discord mantém a thumbnail existente
+      await message.edit({ embeds });
       return;
     } catch (editErr) {
       console.warn(
@@ -85,6 +102,9 @@ async function refreshAllStatuses() {
     }
   } finally {
     isRefreshing = false;
+    if (global.gc) {
+      global.gc();
+    }
   }
 }
 
