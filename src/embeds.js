@@ -86,6 +86,32 @@ function formatConditionLabel(rawName) {
     .replace(/Floração Farta/gi, 'Flores Fartas');
 }
 
+function joinWithAnd(items) {
+  if (items.length <= 1) return items[0] || '';
+  if (items.length === 2) return `${items[0]} e ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+}
+
+function extractEntryEvents(entry) {
+  if (!entry) return [];
+  const rawList = Array.isArray(entry.events)
+    ? entry.events
+    : entry.event
+      ? [entry.event]
+      : [];
+
+  const uniqueNames = [];
+  for (const item of rawList) {
+    const label = formatConditionLabel(
+      typeof item === 'string' ? item : item?.conditionName || item?.name || ''
+    );
+    if (label && !uniqueNames.includes(label)) {
+      uniqueNames.push(label);
+    }
+  }
+  return uniqueNames;
+}
+
 function resolveTimezone(timezone) {
   return TIMEZONE_LABELS[timezone] ? timezone : DEFAULT_TIMEZONE;
 }
@@ -132,12 +158,17 @@ export function conditionsEmbed(data, options = {}) {
   const tzLabel = TIMEZONE_LABELS[tz];
   const now = Date.now();
 
-  const activeLines = (data.mapStatus || [])
-    .filter(({ event }) => event)
-    .map(({ label, event }) => `${theme.activeEmoji} **${label}** — ${formatConditionLabel(event.conditionName)}`);
+  const normalizedMaps = (data.mapStatus || []).map((entry) => ({
+    label: entry.label,
+    conditions: extractEntryEvents(entry)
+  }));
 
-  const inactiveLines = (data.mapStatus || [])
-    .filter(({ event }) => !event)
+  const activeLines = normalizedMaps
+    .filter(({ conditions }) => conditions.length > 0)
+    .map(({ label, conditions }) => `${theme.activeEmoji} **${label}** — ${joinWithAnd(conditions)}`);
+
+  const inactiveLines = normalizedMaps
+    .filter(({ conditions }) => conditions.length === 0)
     .map(({ label }) => `${theme.inactiveEmoji} **${label}**`);
 
   const upcomingLines = (data.upcoming || [])
