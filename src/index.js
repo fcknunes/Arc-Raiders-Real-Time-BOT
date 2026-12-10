@@ -53,8 +53,10 @@ async function refreshStatus(guildId, setting, allData) {
         files: [buildDiscordIconAttachment()]
       });
       return;
-    } catch {
-      console.warn(`Mensagem ${setting.messageId} não encontrada no servidor ${guildId}; criando nova.`);
+    } catch (editErr) {
+      console.warn(
+        `Não foi possível editar a mensagem ${setting.messageId} no servidor ${guildId} (${editErr.message}); enviando nova.`
+      );
     }
   }
 
@@ -98,6 +100,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   }
 
   guildSettings = await readGuildSettings();
+  console.log('Servidores configurados carregados:', Object.keys(guildSettings));
   await refreshAllStatuses();
 
   setInterval(() => {
@@ -188,6 +191,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       embeds: conditionsEmbeds(allData, {
         guildId: interaction.guildId,
         timezone: selectedTimezone,
+        ignoreRegionFilter: Boolean(selectedRegion),
         useAttachment: true
       }),
       files: [buildDiscordIconAttachment()]

@@ -56,6 +56,13 @@ export const SERVER_THEMES = {
     inactiveEmoji: CUSTOM_EMOJIS.white,
     color: 0x1d4ed8
   },
+  // Novo servidor (sem cor personalizada por enquanto, apenas América do Sul)
+  '1412423356593995819': {
+    activeEmoji: CUSTOM_EMOJIS.blue,
+    inactiveEmoji: CUSTOM_EMOJIS.white,
+    color: 0x1d4ed8,
+    onlyRegions: ['brazil']
+  },
   default: {
     activeEmoji: CUSTOM_EMOJIS.blue,
     inactiveEmoji: CUSTOM_EMOJIS.white,
@@ -69,6 +76,11 @@ export function getServerTheme(guildId, override = {}) {
     ...base,
     ...override
   };
+}
+
+function formatConditionLabel(rawName) {
+  const translated = displayConditionName(rawName || '');
+  return translated.replace(/Cegueira da Neve/gi, 'Cegueira Na Neve');
 }
 
 function resolveTimezone(timezone) {
@@ -87,8 +99,8 @@ function formatClock(timestamp, timezone) {
 
 function formatUpcomingLine(ev) {
   const mapName = displayMapName(ev.mapDisplayName || ev.map || '');
-  const condName = displayConditionName(ev.conditionName || '');
-  return `• **${condName}** · ${mapName}`;
+  const condName = formatConditionLabel(ev.conditionName || '');
+  return `• **${mapName}** — ${condName}`;
 }
 
 function getRegionSortIndex(region) {
@@ -100,7 +112,6 @@ export function buildDiscordIconAttachment() {
   return new AttachmentBuilder(DISCORD_ICON_PATH, { name: DISCORD_ICON_ATTACHMENT_NAME });
 }
 
-// Mantido por compatibilidade caso algum arquivo importe esse nome
 export function buildOfficialIconAttachment() {
   return buildDiscordIconAttachment();
 }
@@ -120,7 +131,7 @@ export function conditionsEmbed(data, options = {}) {
 
   const activeLines = (data.mapStatus || [])
     .filter(({ event }) => event)
-    .map(({ label, event }) => `${theme.activeEmoji} **${label}** — ${displayConditionName(event.conditionName)}`);
+    .map(({ label, event }) => `${theme.activeEmoji} **${label}** — ${formatConditionLabel(event.conditionName)}`);
 
   const inactiveLines = (data.mapStatus || [])
     .filter(({ event }) => !event)
@@ -165,7 +176,18 @@ export function conditionsEmbed(data, options = {}) {
 }
 
 export function conditionsEmbeds(allData, options = {}) {
-  const orderedData = [...allData].sort(
+  const { guildId = null, ignoreRegionFilter = false } = options;
+  const theme = getServerTheme(guildId);
+
+  let filteredData = [...allData];
+  if (!ignoreRegionFilter && Array.isArray(theme.onlyRegions) && theme.onlyRegions.length > 0) {
+    const allowed = filteredData.filter((d) => theme.onlyRegions.includes(d.region));
+    if (allowed.length > 0) {
+      filteredData = allowed;
+    }
+  }
+
+  const orderedData = filteredData.sort(
     (a, b) => getRegionSortIndex(a.region) - getRegionSortIndex(b.region)
   );
   return orderedData.map((data) => conditionsEmbed(data, options));
